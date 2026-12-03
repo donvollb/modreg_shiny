@@ -1,0 +1,124 @@
+---
+title: "Moderierte Regression"
+subtitle: "Shiny-App: Bedingte Regressionsgeraden, Simple Slopes und Johnson-Neyman-Plot"
+author:
+  - name: "Dominik Vollbracht"
+    email: d.vollbracht@rptu.de
+lang: de
+filters:
+    - shinylive
+format:
+  html:
+    toc: true
+    code-tools: true
+embed-resources: false
+---
+
+# Shiny-App
+
+## Worum geht es?
+
+In der moderierten Regression hängt der Zusammenhang zwischen einem Prädiktor *X*~1~ und dem Kriterium *Y* von einer dritten Variable ab, dem Moderator *X*~2~. Dazu kommt das Produkt der beiden UVs als Interaktionsterm ins Modell:
+
+$$
+\hat{Y} = b_0 + b_1 \cdot X_1 + b_2 \cdot X_2 + b_3 \cdot X_1 \cdot X_2
+$$
+
+Die Gleichung lässt sich nach *X*~1~ umstellen:
+
+$$
+\hat{Y} = \underbrace{(b_0 + b_2 \cdot X_2)}_{\text{bedingter Intercept}} + \underbrace{(b_1 + b_3 \cdot X_2)}_{\text{bedingter Slope}} \cdot X_1
+$$
+
+Intercept und Slope von *X*~1~ sind also nicht fest, sondern hängen vom Wert des Moderators ab. *b*~3~ gibt an, um wie viel sich der Slope von *X*~1~ ändert, wenn *X*~2~ um eine Einheit steigt. Bei zentrierten UVs ist *b*~1~ der Slope von *X*~1~ bei durchschnittlicher Ausprägung von *X*~2~ (*X*~2~ = 0).
+
+## Was lässt sich einstellen?
+
+**Regressionsgewichte:** *b*~0~ bis *b*~3~ für das Modell mit zentrierten UVs. Mit *b*~3~ = 0 gibt es keine Interaktion: Die Geraden für verschiedene Werte des Moderators verlaufen parallel.
+
+**Zentrierung:** Standardmäßig sind beide UVs zentriert, so wie in der Sitzung empfohlen. Nehmt Ihr den Haken heraus, geht die UV mit ihrem Rohwert (einstellbarer Mittelwert, z. B. 3 auf einer Skala von 1 bis 5) ins Modell ein. Die Personen bleiben dieselben, nur der Nullpunkt verschiebt sich. Dadurch ändern sich *b*~0~, *b*~1~ und *b*~2~: *b*~1~ ist immer der Slope von *X*~1~ bei *X*~2~ = 0. Mit Zentrierung ist das die durchschnittliche Ausprägung von *X*~2~, ohne Zentrierung oft ein Wert, der gar nicht vorkommt. *b*~3~, *R*², die Geraden und die Simple Slopes bleiben gleich. Es gilt:
+
+$$
+b_1^{\text{unzentriert}} = b_1^{\text{zentriert}} - b_3 \cdot M_{X_2}
+$$
+
+**Stichprobe:** Stichprobengröße, Residualvarianz und die Standardabweichungen der beiden UVs. Sie verändern die Regressionsgeraden nicht, aber die Standardfehler: Mit großer Stichprobe und kleiner Residualvarianz werden die Konfidenzintervalle schmaler, und der Slope von *X*~1~ ist für mehr Werte des Moderators signifikant.
+
+**Neue Stichprobe ziehen:** Zieht neue Daten mit denselben Einstellungen. Bei gleicher Stichprobennummer sehen alle dieselben Daten.
+
+## Was zeigen die Reiter?
+
+- **Regressionsgerade:** Mit dem Regler wählt Ihr einen Wert des Moderators *X*~2~. Die App zeigt die Regressionsgerade von *X*~1~ für diesen Wert, mit bedingtem Intercept und bedingtem Slope, und rechnet die Gleichung Schritt für Schritt aus. Mit ▶ läuft der Regler automatisch durch alle Werte.
+- **Simple Slopes und Johnson-Neyman:** Die Simple Slopes zeigen den Slope von *X*~1~ bei niedriger (*M* − 1 *SD*), mittlerer (*M*) und hoher (*M* + 1 *SD*) Ausprägung des Moderators, mit Standardfehler, *p*-Wert und Konfidenzintervall. Der Johnson-Neyman-Plot zeigt den Slope für *alle* Werte des Moderators und markiert, wo er signifikant ist.
+- **Prädiktor und Moderator vertauscht:** Dieselbe Gleichung, nach *X*~2~ umgestellt. Formal sind beide UVs Prädiktor und Moderator; was als was interpretiert wird, hängt von Theorie und Fragestellung ab. Die Regressionsfläche zeigt, dass beide Sichtweisen dasselbe Modell beschreiben.
+
+## In R
+
+Die App entspricht diesem Vorgehen (mit zentrierten UVs):
+
+```r
+modell <- lm(Y ~ X1.c * X2.c, data = daten)
+summary(modell)
+
+# Simple Slopes und Johnson-Neyman-Plot
+library(interactions)
+probe_interaction(modell,
+                  pred = X1.c,      # Prädiktor
+                  modx = X2.c,      # Moderator
+                  confint = TRUE,   # Konfidenzintervall
+                  cond.int = TRUE,  # bedingte Intercepts
+                  jnplot = TRUE)    # Johnson-Neyman-Plot
+```
+
+## Wie werden die Daten simuliert?
+
+*X*~1~ und *X*~2~ werden normalverteilt gezogen und dann so angepasst, dass sie genau den Mittelwert 0 (zentriert), die eingestellte Standardabweichung und keine Korrelation haben. Die Residuen werden so angepasst, dass sie mit den Prädiktoren nicht zusammenhängen und genau die eingestellte Residualvarianz haben. Dadurch ergibt `lm()` mit zentrierten UVs für jede Stichprobe genau die eingestellten Regressionsgewichte. Ohne Zentrierung wird zu den UVs nur der eingestellte Mittelwert addiert. Von Stichprobe zu Stichprobe ändern sich nur die Punkte und (leicht) die Standardfehler.
+
+## App
+
+*Das Laden der App kann einige Sekunden dauern (etwa 10–30 s).*
+
+::: {.column-page}
+
+```{=html}
+<button id="fullscreen-btn" class="btn btn-primary" type="button">App im Vollbild anzeigen</button>
+<script>
+// Button ausblenden, wenn Vollbild für Seitenelemente nicht verfügbar ist (z. B. iPhones)
+if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) {
+  document.getElementById("fullscreen-btn").style.display = "none";
+}
+document.getElementById("fullscreen-btn").addEventListener("click", function () {
+  const app = document.querySelector("div.shinylive-wrapper");
+  if (!app) return;
+  if (app.requestFullscreen) {
+    app.requestFullscreen();
+  } else if (app.webkitRequestFullscreen) {
+    app.webkitRequestFullscreen();
+  }
+});
+</script>
+<style>
+div.shinylive-wrapper:fullscreen {
+  background-color: white;
+  overflow: auto;
+  margin: 0;
+}
+div.shinylive-wrapper:fullscreen iframe.app-frame {
+  height: 100vh !important;
+}
+</style>
+```
+
+```{shinylive-r}
+#| standalone: true
+#| viewerHeight: 2200
+#| viewerWidth: 2000
+
+{{< include app.R >}}
+```
+
+:::
+
+## App lokal ausführen
+
+Die App liegt auch als R-Skript vor ([`app.R`](https://github.com/donvollb/modreg_shiny/blob/main/app.R)). Sie benötigt die Pakete `shiny` und `shinythemes` und lässt sich mit `shiny::runApp("app.R")` starten.
